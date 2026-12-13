@@ -1,0 +1,15 @@
+#!/bin/sh
+# ly-palette: set the Linux console colors to the r3dstar palette on the tty ly runs on.
+# Installed to /usr/local/bin and called by a systemd drop-in before ly starts:
+#   ExecStartPre=-/usr/local/bin/ly-palette tty2
+#
+# ESC ] P n rrggbb sets palette slot n (0-F). Only the slots ly's colors land on are touched:
+#   0 black       1 dark red (cool flames)     8 dim grey
+#   9 red         11 amber (errors)            15 white
+
+tty="${1:-tty2}"
+tty="${tty#/dev/}"
+
+[ -w "/dev/$tty" ] || exit 0
+
+printf '\033]P0000000\033]P15a0a0a\033]P84a4a4a\033]P9ff2a2a\033]PBffb000\033]PFf2f2f2' >"/dev/$tty"

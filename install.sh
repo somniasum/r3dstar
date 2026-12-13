@@ -4,7 +4,7 @@
 # description: DedSec Hyprland desktop for Fedora (coding, binary exploitation, gaming)
 # version: 0.1
 #
-# usage: ./install.sh [--no-packages] [--no-copr] [--no-fonts] [--gaming] [--dev] [--all] [-h]
+# usage: ./install.sh [--no-packages] [--no-copr] [--no-fonts] [--no-ly] [--gaming] [--dev] [--all] [-h]
 
 set -u
 
@@ -22,6 +22,7 @@ readonly COPRS=("ashbuk/Hyprland-Fedora" "lionheartp/Hyprland")
 OPT_PACKAGES=true
 OPT_COPR=true
 OPT_FONTS=true
+OPT_LY=true
 OPT_GAMING=false
 OPT_DEV=false
 SUDO_PID=""
@@ -102,6 +103,7 @@ Usage: ./install.sh [options]
   --no-packages   skip dnf (only copy the config files)
   --no-copr       never enable a COPR (Hyprland must already be installed)
   --no-fonts      do not download the Nerd Font symbols (the bar icons need them)
+  --no-ly         do not theme the ly login screen (needs sudo, ly must be installed)
   --gaming        also install gamemode, mangohud and gamescope
   --dev           also install coding and reverse-engineering tools (gdb, radare2, nasm, ...)
   --all           --gaming and --dev together
@@ -115,6 +117,7 @@ parse_args() {
     --no-packages) OPT_PACKAGES=false ;;
     --no-copr) OPT_COPR=false ;;
     --no-fonts) OPT_FONTS=false ;;
+    --no-ly) OPT_LY=false ;;
     --gaming) OPT_GAMING=true ;;
     --dev) OPT_DEV=true ;;
     --all)
@@ -264,6 +267,56 @@ deploy_template() {
   rm -f "$tmp"
 }
 
+# Like deploy_file, but for system paths like /etc (needs sudo)
+deploy_file_root() {
+  local src="$1" dst="$2" mode="$3"
+  if sudo test -f "$dst" && ! sudo cmp -s "$src" "$dst"; then
+    sudo cp -a "$dst" "${dst}.bak.${TIMESTAMP}"
+    log NOTICE "Backed up $dst"
+  fi
+  sudo install -Dm"$mode" "$src" "$dst"
+}
+
+# ly login screen: theme, console palette helper and a systemd drop-in that runs the helper.
+# ly is not restarted here (that would kill your session), the theme shows at the next boot.
+deploy_ly() {
+  if ! rpm -q ly &>/dev/null; then
+    log NOTICE "ly is not installed, skipping the login screen theme."
+    return 0
+  fi
+  if [[ ! -f "$REPO_DIR/ly/config.ini" || ! -f "$REPO_DIR/ly/ly-palette" ]]; then
+    log WARN "ly/ files not found in the repo, skipping the login screen theme."
+    return 0
+  fi
+  if ! sudo -v; then
+    log WARN "No sudo, skipping the login screen theme."
+    return 0
+  fi
+
+  # Newer ly ships a template unit (ly@tty2), older ones a plain ly.service
+  local dropin tty_arg tmp
+  if systemctl cat ly@.service &>/dev/null; then
+    dropin="/etc/systemd/system/ly@.service.d/r3dstar.conf"
+    tty_arg='%I'
+  else
+    dropin="/etc/systemd/system/ly.service.d/r3dstar.conf"
+    tty_arg="tty2"
+  fi
+
+  deploy_file_root "$REPO_DIR/ly/config.ini" /etc/ly/config.ini 644
+  deploy_file_root "$REPO_DIR/ly/ly-palette" /usr/local/bin/ly-palette 755
+
+  tmp=$(mktemp)
+  printf '[Service]\nExecStartPre=-/usr/local/bin/ly-palette %s\n' "$tty_arg" >"$tmp"
+  deploy_file_root "$tmp" "$dropin" 644
+  rm -f "$tmp"
+
+  # fresh SELinux labels for the files we just put in system paths
+  sudo restorecon -R /etc/ly /usr/local/bin/ly-palette "$(dirname "$dropin")" 2>/dev/null || true
+  sudo systemctl daemon-reload
+  log SUCCESS "ly theme installed (shows at the next boot)."
+}
+
 deploy_configs() {
   local f
   deploy_file "$REPO_DIR/hypr/hyprland.lua" "$CONFIG_DIR/hypr/hyprland.lua" 644
@@ -279,6 +332,9 @@ deploy_configs() {
   deploy_file "$REPO_DIR/fastfetch/dedsec.txt" "$CONFIG_DIR/fastfetch/dedsec.txt" 644
   deploy_template "$REPO_DIR/fastfetch/config.jsonc" "$CONFIG_DIR/fastfetch/config.jsonc" 644
   log SUCCESS "Config files installed to $CONFIG_DIR"
+  if [[ "$OPT_LY" == true ]]; then
+    deploy_ly
+  fi
 }
 
 # ctf, lhost and doctor become normal commands (~/.local/bin is on PATH on Fedora)
@@ -325,6 +381,7 @@ show_summary() {
   echo " • Errors after login? run: hyprctl configerrors"
   echo " • Terminal is ghostty (not in the Fedora repos, install it separately)"
   echo " • New CTF box: ctf <name> <ip>"
+  echo " • ly theme (if ly is installed) shows at the next boot, tweak it in ly/config.ini"
   echo " • Clipboard history stores text you copy. Wipe it with Super+Shift+v after copying secrets"
   echo
   log INFO "Log file saved: $LOG_FILE"

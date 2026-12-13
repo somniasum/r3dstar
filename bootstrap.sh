@@ -4,7 +4,7 @@
 # description: Fedora Minimal -> r3dstar. Base system, Hyprland, ly login screen, then the rice.
 # version: 0.1
 #
-# usage: ./bootstrap.sh [--no-rpmfusion] [--no-brave] [--no-ghostty] [--no-gaming] [--no-dev] [--no-rice] [-h]
+# usage: ./bootstrap.sh [--no-rpmfusion] [--no-brave] [--no-ghostty] [--no-kernel] [--no-gaming] [--no-dev] [--no-rice] [-h]
 #
 # Run it as your normal user (the one you made in the installer, with "administrator" ticked).
 # Pin a Hyprland COPR with: HYPR_COPR=acidburnmonkey/hyprland ./bootstrap.sh
@@ -23,11 +23,13 @@ readonly LOG_FILE
 # Third-party COPRs, tried in order (Fedora does not ship Hyprland itself)
 readonly HYPR_COPRS=("nett00n/hyprland" "acidburnmonkey/hyprland" "lionheartp/Hyprland" "ashbuk/Hyprland-Fedora")
 readonly GHOSTTY_COPR="scottames/ghostty"
+readonly KERNEL_COPR="bieszczaders/kernel-cachyos"
 readonly BRAVE_REPO="https://brave-browser-rpm-release.s3.brave.com/brave-browser.repo"
 
 OPT_RPMFUSION=true
 OPT_BRAVE=true
 OPT_GHOSTTY=true
+OPT_KERNEL=true
 OPT_GAMING=true
 OPT_DEV=true
 OPT_RICE=true
@@ -109,6 +111,7 @@ Usage: ./bootstrap.sh [options]
   --no-rpmfusion  skip RPM Fusion (also skips the Intel media driver and full ffmpeg)
   --no-brave      skip Brave Origin (hyprland.lua launches it with Super+w)
   --no-ghostty    skip Ghostty (hyprland.lua uses it as the terminal)
+  --no-kernel     skip the CachyOS kernel (the Fedora kernel stays either way)
   --no-gaming     do not pass --gaming to the r3dstar installer
   --no-dev        do not pass --dev to the r3dstar installer
   --no-rice       stop after the base system, Hyprland and ly
@@ -124,6 +127,7 @@ parse_args() {
     --no-rpmfusion) OPT_RPMFUSION=false ;;
     --no-brave) OPT_BRAVE=false ;;
     --no-ghostty) OPT_GHOSTTY=false ;;
+    --no-kernel) OPT_KERNEL=false ;;
     --no-gaming) OPT_GAMING=false ;;
     --no-dev) OPT_DEV=false ;;
     --no-rice) OPT_RICE=false ;;
@@ -209,6 +213,8 @@ install_base() {
   local -a pkgs=(
     # tools the installers and rice scripts use
     dnf5-plugins git curl wget unzip tar xz which rsync bash-completion
+    # boot tooling for the kernel step
+    grubby mokutil
     # network (nmtui for wifi) and the VPN you need for CTF boxes
     NetworkManager NetworkManager-wifi NetworkManager-tui NetworkManager-openvpn openvpn
     # audio (wpctl in the keybinds comes from wireplumber)
@@ -352,6 +358,50 @@ install_ghostty() {
   fi
 }
 
+# CachyOS kernel (BORE scheduler, x86-64-v3 build) next to the Fedora kernel.
+# The Fedora kernel stays installed, so you can always pick it in the boot menu.
+install_cachyos_kernel() {
+  if rpm -q kernel-cachyos &>/dev/null || rpm -q kernel-cachyos-lts &>/dev/null; then
+    log SUCCESS "A CachyOS kernel is already installed."
+    return 0
+  fi
+
+  # The CachyOS kernel is not signed with a key your firmware trusts
+  if mokutil --sb-state 2>/dev/null | grep -q 'SecureBoot enabled'; then
+    log_error "Secure Boot is on, the CachyOS kernel would not boot. Turn it off in the firmware and re-run."
+    return 1
+  fi
+
+  # The default kernel is built for x86-64-v3 (AVX2 and friends), on an older CPU it will not boot
+  local -a pkgs=(kernel-cachyos kernel-cachyos-devel-matched)
+  if ! /lib64/ld-linux-x86-64.so.2 --help 2>/dev/null | grep -q 'x86-64-v3 (supported, searched)'; then
+    log WARN "This CPU does not support x86-64-v3, using the LTS kernel instead."
+    pkgs=(kernel-cachyos-lts kernel-cachyos-lts-devel-matched)
+  fi
+
+  if ! run_with_progress "Enabling COPR $KERNEL_COPR." sudo dnf copr enable -y "$KERNEL_COPR"; then
+    log_error "Could not enable $KERNEL_COPR (no build for Fedora $FEDORA_VER?)."
+    return 1
+  fi
+  if ! run_with_progress "Installing ${pkgs[*]} (big download)." sudo dnf install -y "${pkgs[@]}"; then
+    log_error "CachyOS kernel install failed. Check the log file."
+    return 1
+  fi
+
+  # SELinux must allow the kernel to load its modules
+  run_with_progress "Allowing SELinux kernel module loading." sudo setsebool -P domain_kernel_load_modules on ||
+    log WARN "setsebool failed, run it by hand: sudo setsebool -P domain_kernel_load_modules on"
+
+  # Boot it by default (a Fedora kernel update will take the default back, see the summary)
+  local vmlinuz
+  vmlinuz="$(find /boot -maxdepth 1 -name 'vmlinuz-*cachyos*' 2>/dev/null | sort -V | tail -n1)"
+  if [[ -n "$vmlinuz" ]] && run_with_progress "Making $(basename "$vmlinuz") the default." sudo grubby --set-default "$vmlinuz"; then
+    log SUCCESS "CachyOS kernel installed and set as default."
+  else
+    log WARN "CachyOS kernel installed, but could not set it as default. Pick it in the boot menu."
+  fi
+}
+
 # Hand over to the repo's own installer (it deploys the configs, scripts and font)
 run_rice() {
   local dir
@@ -392,7 +442,9 @@ show_summary() {
   echo " • Pick ${COLORS[BOLD]}Hyprland${COLORS[NC]} in ly with the arrow keys, then log in"
   echo " • Errors after login? run: hyprctl configerrors"
   echo " • Login drops you back to ly? SELinux: sudo ausearch -m avc -ts recent"
-  echo " • ly config: /etc/ly/config.ini"
+  echo " • ly config: /etc/ly/config.ini (themed from ly/config.ini in the repo)"
+  echo " • After the reboot check the kernel with: uname -r (it should say cachyos)"
+  echo " • A Fedora kernel update takes the default back, switch with: sudo grubby --set-default /boot/vmlinuz-<cachyos version>"
   echo
   log INFO "Log file saved: $LOG_FILE"
 }
@@ -411,6 +463,9 @@ main() {
   install_ly || log WARN "Continuing without ly, you can start Hyprland from a TTY with: start-hyprland"
   [[ "$OPT_GHOSTTY" == true ]] && install_ghostty
   [[ "$OPT_BRAVE" == true ]] && install_brave
+  if [[ "$OPT_KERNEL" == true ]]; then
+    install_cachyos_kernel || log WARN "Continuing on the Fedora kernel."
+  fi
 
   if [[ "$OPT_RICE" == true ]]; then
     run_rice || log WARN "The rice install had problems. Re-run: cd $RICE_DIR && ./install.sh --all"
