@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+d=$(ls -d /sys/class/leds/*::scrolllock | head -1)
+[ "$(cat "$d/brightness")" = 1 ] && echo 0 > "$d/brightness" || echo 1 > "$d/brightness"

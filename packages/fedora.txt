@@ -18,3 +18,9 @@ xorg-x11-server-Xwayland
 xdg-desktop-portal-gtk
 jetbrains-mono-fonts
 fastfetch
+fish
+udisks2 
+udiskie 
+exfatprogs 
+ntfs-3g 
+dosfstools

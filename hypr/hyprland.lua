@@ -38,6 +38,7 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd(scripts .. "/wallpaper")
 	hl.exec_cmd("waybar")
 	hl.exec_cmd("mako")
+	hl.exec_cmd("udiskie --automount --notify --no-tray")
 	hl.exec_cmd(scripts .. "/idle") -- lock after 15 min idle (needs swayidle + swaylock)
 	-- clipboard history (text only), skipped if cliphist is not installed
 	hl.exec_cmd("command -v cliphist >/dev/null && wl-paste --type text --watch cliphist store")
@@ -159,6 +160,7 @@ hl.config({
 hl.config({
 	input = {
 		kb_layout = "us", -- change if your layout differs
+		kb_file = "/home/somniasum/.config/hypr/us-sclk.xkb",
 		follow_mouse = 1,
 		sensitivity = 0,
 		accel_profile = "flat", -- no mouse acceleration, better for games
@@ -205,6 +207,8 @@ run("c", scripts .. "/scratch calc python3 -i " .. scripts .. "/calc.py", "Scrat
 run("v", scripts .. "/clip", "Clipboard history")
 run("SHIFT + v", scripts .. "/clip wipe", "Wipe clipboard history")
 run("SHIFT + i", scripts .. "/lhost", "Copy my VPN IP (LHOST)")
+
+--Keyboard LED
 
 -- Screenshots
 bind("Print", hl.dsp.exec_cmd(scripts .. "/shot area"), "Screenshot: area")

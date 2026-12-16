@@ -323,6 +323,9 @@ install_ly() {
     log_error "Could not enable $unit. Check the log file."
     return 1
   fi
+
+  # enable permissions
+  sudo chmod 755 /etc/ly/setup.sh /etc/ly/startup.sh 
 }
 
 install_brave() {
