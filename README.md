@@ -1,5 +1,9 @@
 ![ Home ](screenshots/1.png)
 
+## Honourable Mentions
+
+For the greetd rice credit goes to ![ Darsh-A ](https://github.com/Darsh-A). Did cool work on greetd. 
+
 ## Installation
 
 ```
