@@ -31,11 +31,8 @@ ShellRoot {
     FontLoader { source: Qt.resolvedUrl("fonts/ArchivoBlack-Regular.ttf") }
 
     readonly property bool red: warn || alarm
-    readonly property color fg: red ? "#ff2a2a" : "#ececec"
-    readonly property color bg: red ? (alarm && pulse ? "#2e0000" : "#140000") : "#050505"
-    readonly property color accent: red ? "#ff2a2a" : "#e5171d"
-    readonly property color barGrey: red ? "#8f0f12" : "#3d3d3d"
-    property bool glitch: true            // chip in the corner toggles the animated glitch effects
+    readonly property color fg: red ? "#ff2a2a" : (inverted ? "#f2f2ee" : "#0b0b0b")
+    readonly property color bg: red ? (alarm && pulse ? "#2e0000" : "#140000") : (inverted ? "#0b0b0b" : "#f2f2ee")
 
     // ---------------- state ----------------
     property var sessions: []             // [{ name, exec }]
@@ -48,8 +45,8 @@ ShellRoot {
     property string hostName: ""
 
     // failed-login alarm (visual, plus a short input lockout; real protection is PAM faillock)
-    readonly property string defaultHeader: "DEDSEC TAKEOVER"
-    readonly property string defaultTitle: "⚠ INTRUDER DETECTED ⚠ ctOS COUNTERMEASURES ACTIVE ⚠"
+    readonly property string defaultHeader: "AUTHENTICATION // 認証"
+    readonly property string defaultTitle: "⚠ INTRUDER DETECTED ⚠ SELF-DESTRUCT INITIATED ⚠"
     readonly property var alarmMsgs: ["UNAUTHORIZED ACCESS LOGGED", "SECURITY KEYS REVOKED", "TRACING ORIGIN…",
         "ISOLATING SESSION", "PURGING SESSION CACHE", "DEPLOYING COUNTERMEASURES",
         "SEVERING NETWORK LINK", "DATA SHREDDER ARMED", "SAY GOODBYE", "NO TURNING BACK"]
@@ -142,7 +139,7 @@ ShellRoot {
     }
 
     function startGrant() {
-        grantSteps = ["BYPASSING ctOS", "SPOOFING IDENTITY", "DECRYPTING KEYRING",
+        grantSteps = ["VERIFYING IDENTITY", "DECRYPTING KEYRING", "SYNCHRONIZING SESSION",
                       "MOUNTING WORKSPACE", "STARTING " + sessionName.toUpperCase()];
         grantStep = 0;
         grantFin = false;
@@ -295,36 +292,34 @@ ShellRoot {
         property string sub: ""
         property color fg
         property color bg
-        property color hot: "#e5171d"
-        property color shadow: "#7a0b0f"
         property bool solid: false
         signal clicked()
         readonly property bool inv: solid !== ma.containsMouse
         implicitWidth: col.implicitWidth + 28
         implicitHeight: sub === "" ? 40 : 48
 
-        Rectangle { x: 5; y: 5; width: btn.width; height: btn.height; color: btn.shadow }
+        Rectangle { x: 5; y: 5; width: btn.width; height: btn.height; color: btn.fg }
         Rectangle {
             x: ma.pressed ? 5 : 0
             y: ma.pressed ? 5 : 0
             width: btn.width; height: btn.height
-            color: btn.inv ? btn.hot : btn.bg
-            border.width: 3
-            border.color: btn.inv ? btn.hot : btn.fg
+            color: btn.inv ? btn.fg : btn.bg
+            border.width: 4
+            border.color: btn.fg
             Column {
                 id: col
                 anchors.centerIn: parent
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: btn.label
-                    color: btn.inv ? "#ffffff" : btn.fg
+                    color: btn.inv ? btn.bg : btn.fg
                     font.family: "Space Mono"; font.bold: true; font.pixelSize: 13; font.letterSpacing: 1
                 }
                 Text {
                     visible: btn.sub !== ""
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: btn.sub
-                    color: btn.inv ? "#ffffff" : btn.fg
+                    color: btn.inv ? btn.bg : btn.fg
                     opacity: 0.7
                     font.pixelSize: 10
                 }
@@ -350,49 +345,33 @@ ShellRoot {
                 anchors.fill: parent
                 Keys.onEscapePressed: if (!Greetd.available) Qt.quit()
 
-                // halftone dither, like the wallpaper
+                // grid
                 Canvas {
                     anchors.fill: parent
-                    property color ink: root.accent
+                    opacity: 0.14
+                    property color ink: root.fg
                     onInkChanged: requestPaint()
                     onWidthChanged: requestPaint()
-                    onHeightChanged: requestPaint()
                     onPaint: {
                         const c = getContext("2d");
                         c.clearRect(0, 0, width, height);
-                        const step = 8;
-                        c.fillStyle = ink;
-                        for (let j = 0; j * step < height; j++) {
-                            for (let i = 0; i * step < width; i++) {
-                                if ((i + j) % 2 !== 0) continue;
-                                const k = (i * step / width) * 0.55 + (j * step / height) * 0.45;
-                                c.globalAlpha = 0.06 + 0.2 * k;
-                                const s = 1 + Math.floor(k * 4);
-                                c.fillRect(i * step, j * step, s, s);
-                            }
-                        }
-                        c.globalAlpha = 1;
+                        c.strokeStyle = ink; c.lineWidth = 1; c.beginPath();
+                        for (let x = 0; x < width; x += 48) { c.moveTo(x + 0.5, 0); c.lineTo(x + 0.5, height); }
+                        for (let y = 0; y < height; y += 48) { c.moveTo(0, y + 0.5); c.lineTo(width, y + 0.5); }
+                        c.stroke();
                     }
                 }
 
-                // giant outlined DEDSEC
+                // giant outlined kanji
                 Text {
                     anchors.centerIn: parent
-                    text: "DEDSEC"
-                    font.pixelSize: Math.min(parent.width * 0.16, parent.height * 0.4)
-                    font.family: "Archivo Black"; font.italic: true
+                    text: "認証"
+                    font.pixelSize: parent.height * 0.7
+                    font.family: "Archivo Black"
                     color: "transparent"
                     style: Text.Outline
-                    styleColor: root.accent
-                    opacity: 0.16
-                }
-
-                // slow scan bar
-                Rectangle {
-                    width: parent.width; height: 3
-                    color: root.accent; opacity: 0.3
-                    visible: root.glitch
-                    NumberAnimation on y { from: -10; to: win.height; duration: 7000; loops: Animation.Infinite; running: root.glitch }
+                    styleColor: root.fg
+                    opacity: 0.12
                 }
 
                 // scanlines
@@ -406,41 +385,27 @@ ShellRoot {
                     }
                 }
 
-                // clock: white time with a red offset shadow (the HOLY LULZ title look)
-                Item {
-                    x: 28; y: 22
+                // clock
+                Rectangle {
+                    x: 24; y: 24
                     opacity: root.alarm ? 0.25 : 1
-                    width: clockCol.implicitWidth + 8
-                    height: clockCol.implicitHeight + 8
+                    width: clockCol.implicitWidth + 32
+                    height: clockCol.implicitHeight + 20
+                    color: root.fg
+                    border.width: 4; border.color: root.fg
                     Column {
                         id: clockCol
-                        spacing: 2
-                        Item {
-                            width: clkTxt.implicitWidth + 12; height: clkTxt.implicitHeight
-                            Text {
-                                x: 5; y: 5
-                                text: clkTxt.text
-                                color: root.accent
-                                font: clkTxt.font
-                                SequentialAnimation on x {
-                                    running: root.glitch; loops: Animation.Infinite
-                                    PauseAnimation { duration: 3200 }
-                                    NumberAnimation { to: 11; duration: 40 }
-                                    NumberAnimation { to: -3; duration: 60 }
-                                    NumberAnimation { to: 5; duration: 40 }
-                                }
-                            }
-                            Text {
-                                id: clkTxt
-                                text: Qt.formatDateTime(clock.date, "HH:mm")
-                                color: root.fg
-                                font.family: "Archivo Black"; font.italic: true; font.pixelSize: 56
-                            }
+                        anchors.centerIn: parent
+                        Text {
+                            text: Qt.formatDateTime(clock.date, "HH:mm")
+                            color: root.bg
+                            font.family: "Archivo Black"; font.pixelSize: 56
                         }
                         Text {
-                            text: "[ " + Qt.formatDateTime(clock.date, "ddd dd MMM yyyy").toUpperCase() + " ]"
-                            color: root.accent
-                            font.family: "Space Mono"; font.bold: true; font.pixelSize: 13; font.letterSpacing: 2
+                            text: Qt.formatDateTime(clock.date, "yyyy-MM-dd") + " · "
+                                  + ["日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"][clock.date.getDay()]
+                            color: root.bg
+                            font.family: "Space Mono"; font.pixelSize: 12; font.letterSpacing: 2
                         }
                     }
                 }
@@ -457,12 +422,12 @@ ShellRoot {
                         Text {
                             id: hostTxt
                             anchors.centerIn: parent
-                            text: "[ HOST:" + root.hostName.toUpperCase() + " ]"
+                            text: "HOST:" + root.hostName.toUpperCase()
                             color: root.fg
                             font.family: "Space Mono"; font.bold: true; font.pixelSize: 12
                         }
                     }
-                    Btn { fg: root.fg; bg: root.bg; label: root.glitch ? "GLITCH: ON" : "GLITCH: OFF"; onClicked: root.glitch = !root.glitch }
+                    Btn { fg: root.fg; bg: root.bg; label: "◐ INVERT"; onClicked: root.inverted = !root.inverted }
                 }
 
                 // ---------------- auth card ----------------
@@ -498,37 +463,8 @@ ShellRoot {
                         NumberAnimation { target: card; property: "jit"; to: 0; duration: 50 }
                     }
 
-                    // stacked ghost dialogs, like the cascading popups in the wallpaper
-                    Repeater {
-                        model: 5
-                        Rectangle {
-                            required property int index
-                            readonly property int n: 5 - index
-                            x: -n * 18; y: -n * 22
-                            width: card.width; height: card.height
-                            color: "#0c0c0c"
-                            border.width: 2; border.color: "#5a5a5a"
-                            opacity: 0.35 + index * 0.13
-                            Rectangle {
-                                x: 2; y: 2; width: parent.width - 4; height: 18
-                                color: "#6e6e6e"
-                                Text {
-                                    anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
-                                    text: "DEDSEC TAKEOVER"
-                                    color: "#f2f2f2"
-                                    font.family: "Space Mono"; font.bold: true; font.pixelSize: 10; font.letterSpacing: 1
-                                }
-                                Rectangle {
-                                    anchors { right: parent.right; rightMargin: 3; verticalCenter: parent.verticalCenter }
-                                    width: 13; height: 13; color: root.accent
-                                    Text { anchors.centerIn: parent; text: "X"; color: "#ffffff"; font.family: "Space Mono"; font.bold: true; font.pixelSize: 9 }
-                                }
-                            }
-                        }
-                    }
-
-                    Rectangle { x: 10; y: 10; width: parent.width; height: parent.height; color: root.accent }
-                    Rectangle { anchors.fill: parent; color: root.bg; border.width: 3; border.color: root.fg }
+                    Rectangle { x: 10; y: 10; width: parent.width; height: parent.height; color: root.fg }
+                    Rectangle { anchors.fill: parent; color: root.bg; border.width: 4; border.color: root.fg }
 
                     ColumnLayout {
                         id: cardBody
@@ -538,28 +474,22 @@ ShellRoot {
 
                         Rectangle {
                             Layout.fillWidth: true; Layout.preferredHeight: 30
-                            color: root.barGrey
+                            color: root.fg
                             Text {
                                 anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
                                 text: root.headerLeft
-                                color: "#ffffff"
+                                color: root.bg
                                 font.family: "Space Mono"; font.bold: true; font.pixelSize: 12; font.letterSpacing: 2
                             }
                             Text {
-                                anchors { right: parent.right; rightMargin: 40; verticalCenter: parent.verticalCenter }
+                                anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
                                 text: root.alarm ? "● COMPROMISED" : (Greetd.available ? "● LINK OK" : "● DEMO")
-                                color: "#ffffff"
+                                color: root.bg
                                 font.family: "Space Mono"; font.bold: true; font.pixelSize: 12; font.letterSpacing: 2
                             }
-                            Rectangle {
-                                anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                                width: 20; height: 20; color: root.accent; border.width: 2; border.color: "#ffffff"
-                                Text { anchors.centerIn: parent; text: "X"; color: "#ffffff"; font.family: "Space Mono"; font.bold: true; font.pixelSize: 11 }
-                                MouseArea { anchors.fill: parent; onClicked: if (!Greetd.available) Qt.quit() }
-                            }
                         }
-                        Stripes { Layout.fillWidth: true; Layout.preferredHeight: 12; ink: root.accent }
-                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 3; color: root.fg }
+                        Stripes { Layout.fillWidth: true; Layout.preferredHeight: 12; ink: root.fg }
+                        Rectangle { Layout.fillWidth: true; Layout.preferredHeight: 4; color: root.fg }
 
                         Item {
                             Layout.fillWidth: true
@@ -576,22 +506,12 @@ ShellRoot {
                                     spacing: 16
                                     Rectangle {
                                         Layout.preferredWidth: 88; Layout.preferredHeight: 88
-                                        color: "#0b0b0b"; border.width: 3; border.color: root.fg
-                                        Canvas {
-                                            anchors { fill: parent; margins: 10 }
-                                            property color ink: root.accent
-                                            onInkChanged: requestPaint()
-                                            onWidthChanged: requestPaint()
-                                            onPaint: {
-                                                const c = getContext("2d");
-                                                c.clearRect(0, 0, width, height);
-                                                const rows = ["00111100", "01111110", "11111111", "10011001", "10011001", "11100111", "01111110", "01011010"];
-                                                const s = Math.floor(Math.min(width, height) / 8);
-                                                c.fillStyle = ink;
-                                                for (let y = 0; y < 8; y++)
-                                                    for (let x = 0; x < 8; x++)
-                                                        if (rows[y][x] === "1") c.fillRect(x * s, y * s, s, s);
-                                            }
+                                        color: root.fg; border.width: 4; border.color: root.fg
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: root.displayName.charAt(0)
+                                            color: root.bg
+                                            font.family: "Archivo Black"; font.pixelSize: 44
                                         }
                                         Image {
                                             anchors.fill: parent
@@ -602,26 +522,8 @@ ShellRoot {
                                     }
                                     Column {
                                         Text { text: "OPERATOR"; color: root.fg; opacity: 0.7; font.family: "Space Mono"; font.pixelSize: 11; font.letterSpacing: 2 }
-                                        Text { text: root.displayName; color: root.fg; font.family: "Archivo Black"; font.italic: true; font.pixelSize: 30 }
+                                        Text { text: root.displayName; color: root.fg; font.family: "Archivo Black"; font.pixelSize: 30 }
                                         Text { text: "UID:" + root.userName.toUpperCase(); color: root.fg; opacity: 0.7; font.family: "Space Mono"; font.pixelSize: 11; font.letterSpacing: 2 }
-                                    }
-                                }
-
-                                // dialog message, straight off the wallpaper popup
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 10
-                                    Rectangle {
-                                        Layout.preferredWidth: 30; Layout.preferredHeight: 30; radius: 15
-                                        color: root.fg
-                                        Text { anchors.centerIn: parent; text: "i"; color: root.bg; font.family: "Archivo Black"; font.pixelSize: 18 }
-                                    }
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: "ARE YOU SURE YOU LIKE WHAT YOU LIKE?"
-                                        wrapMode: Text.WordWrap
-                                        color: root.fg
-                                        font.family: "Space Mono"; font.bold: true; font.pixelSize: 12; font.letterSpacing: 1
                                     }
                                 }
 
@@ -681,7 +583,7 @@ ShellRoot {
                                         Rectangle {
                                             x: 3; y: 3; height: parent.height - 6
                                             width: (parent.width - 6) * parent.parent.pct / 100
-                                            color: root.accent
+                                            color: root.fg
                                             Behavior on width { NumberAnimation { duration: 150 } }
                                         }
                                     }
@@ -710,12 +612,12 @@ ShellRoot {
                                             required property var modelData
                                             required property int index
                                             Layout.fillWidth: true; Layout.preferredHeight: 38
-                                            color: index === root.sessionIndex ? root.accent : root.bg
+                                            color: index === root.sessionIndex ? root.fg : root.bg
                                             border.width: 3; border.color: root.fg
                                             Text {
                                                 anchors.centerIn: parent
                                                 text: modelData.name.toUpperCase()
-                                                color: index === root.sessionIndex ? "#ffffff" : root.fg
+                                                color: index === root.sessionIndex ? root.bg : root.fg
                                                 font.family: "Space Mono"; font.bold: true; font.pixelSize: 12
                                             }
                                             MouseArea { anchors.fill: parent; onClicked: root.sessionIndex = index }
@@ -731,12 +633,12 @@ ShellRoot {
                                     Btn { fg: root.fg; bg: root.bg; label: "◀"; onClicked: root.cycle(-1) }
                                     Rectangle {
                                         Layout.fillWidth: true; Layout.preferredHeight: 40
-                                        color: root.accent
+                                        color: root.fg
                                         Text {
                                             anchors.centerIn: parent
                                             text: (root.sessions[root.sessionIndex] ? root.sessions[root.sessionIndex].name.toUpperCase() : "")
                                                   + "  " + (root.sessionIndex + 1) + "/" + root.sessions.length
-                                            color: "#ffffff"
+                                            color: root.bg
                                             elide: Text.ElideRight
                                             font.family: "Space Mono"; font.bold: true; font.pixelSize: 12
                                         }
@@ -802,7 +704,7 @@ ShellRoot {
                             id: cdTxt
                             text: root.cdText
                             color: root.fg
-                            font.family: "Archivo Black"; font.italic: true
+                            font.family: "Archivo Black"
                             font.pixelSize: Math.min(win.width * 0.24, 240)
                         }
                     }
@@ -825,7 +727,7 @@ ShellRoot {
                 Text {
                     visible: win.primary
                     anchors { left: parent.left; bottom: parent.bottom; leftMargin: 24; bottomMargin: 56 }
-                    text: "[ TAB: SESSION ]   [ ENTER: EXECUTE ]"
+                    text: "TAB: SESSION · ENTER: EXECUTE"
                     color: root.fg; opacity: 0.7
                     font.family: "Space Mono"; font.pixelSize: 11; font.letterSpacing: 1
                 }
@@ -835,9 +737,9 @@ ShellRoot {
                     visible: win.primary
                     anchors { right: parent.right; bottom: parent.bottom; rightMargin: 29; bottomMargin: 61 }
                     spacing: 14
-                    Btn { fg: root.fg; bg: root.bg; label: "SUSPEND"; onClicked: Quickshell.execDetached(["systemctl", "suspend"]) }
-                    Btn { fg: root.fg; bg: root.bg; label: "REBOOT"; onClicked: Quickshell.execDetached(["systemctl", "reboot"]) }
-                    Btn { fg: root.fg; bg: root.bg; label: "SHUTDOWN"; onClicked: Quickshell.execDetached(["systemctl", "poweroff"]) }
+                    Btn { fg: root.fg; bg: root.bg; label: "SUSPEND"; sub: "待機"; onClicked: Quickshell.execDetached(["systemctl", "suspend"]) }
+                    Btn { fg: root.fg; bg: root.bg; label: "REBOOT"; sub: "再起動"; onClicked: Quickshell.execDetached(["systemctl", "reboot"]) }
+                    Btn { fg: root.fg; bg: root.bg; label: "SHUTDOWN"; sub: "停止"; onClicked: Quickshell.execDetached(["systemctl", "poweroff"]) }
                 }
 
                 // caution tape (scroll offset is a looping 0..1 phase, so it never depends on layout timing)
@@ -845,11 +747,11 @@ ShellRoot {
                     id: tapeBar
                     anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                     height: 34
-                    color: root.accent
+                    color: root.fg
                     clip: true
                     readonly property string unit: root.alarm
-                        ? "DANGER // INTRUDER DETECTED // ctOS LOCKDOWN IN PROGRESS // "
-                        : "WE ARE DEDSEC // HOLY LULZ // ARE YOU SURE YOU LIKE WHAT YOU LIKE? // UNAUTHORIZED ACCESS WILL BE LOGGED // "
+                        ? "DANGER // INTRUDER DETECTED // 侵入者検知 // LOCKDOWN IN PROGRESS // "
+                        : "CAUTION // AUTHENTICATION REQUIRED // 警告 // UNAUTHORIZED ACCESS WILL BE LOGGED // "
                     property real phase: 0
 
                     NumberAnimation on phase { from: 0; to: 1; duration: 18000; loops: Animation.Infinite; running: true }
@@ -863,7 +765,7 @@ ShellRoot {
                         anchors.verticalCenter: parent.verticalCenter
                         x: -tapeBar.phase * tapeUnit.advanceWidth
                         text: tapeBar.unit.repeat(12)
-                        color: "#050505"
+                        color: root.bg
                         font: tapeUnit.font
                     }
                 }
@@ -876,9 +778,9 @@ ShellRoot {
                     visible: width > 0
                     clip: true
                     Behavior on width { NumberAnimation { duration: 400; easing.type: Easing.InOutQuad } }
-                    readonly property color ink: root.grantFin ? "#ffffff" : root.fg
+                    readonly property color ink: root.grantFin ? root.bg : root.fg
 
-                    Rectangle { anchors.fill: parent; color: root.grantFin ? root.accent : root.bg }
+                    Rectangle { anchors.fill: parent; color: root.grantFin ? root.fg : root.bg }
                     MouseArea { anchors.fill: parent }
 
                     Item {
@@ -890,13 +792,13 @@ ShellRoot {
                             Text {
                                 Layout.alignment: Qt.AlignHCenter
                                 horizontalAlignment: Text.AlignHCenter
-                                text: root.grantFin ? "WELCOME,\n" + root.displayName : "TAKEOVER COMPLETE"
+                                text: root.grantFin ? "WELCOME,\n" + root.displayName : "ACCESS GRANTED"
                                 color: grant.ink
-                                font.family: "Archivo Black"; font.italic: true; font.pixelSize: Math.min(win.width * 0.08, 84)
+                                font.family: "Archivo Black"; font.pixelSize: Math.min(win.width * 0.1, 84)
                             }
                             Text {
                                 Layout.alignment: Qt.AlignHCenter
-                                text: root.grantFin ? "LAUNCHING SESSION…" : "WE ARE DEDSEC // LINK ESTABLISHED"
+                                text: root.grantFin ? "LAUNCHING SESSION…" : "認証完了 // LINK ESTABLISHED"
                                 color: grant.ink
                                 font.family: "Space Mono"; font.pixelSize: 13; font.letterSpacing: 6
                             }
