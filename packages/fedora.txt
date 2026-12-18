@@ -24,3 +24,9 @@ udiskie
 exfatprogs 
 ntfs-3g 
 dosfstools
+greetd
+greetd-selinux
+cage
+quickshell
+ 
+

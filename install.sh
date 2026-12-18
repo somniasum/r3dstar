@@ -4,7 +4,7 @@
 # description: DedSec Hyprland desktop for Fedora (coding, binary exploitation, gaming)
 # version: 0.1
 #
-# usage: ./install.sh [--no-packages] [--no-copr] [--no-fonts] [--no-ly] [--gaming] [--dev] [--all] [-h]
+# usage: ./install.sh [--no-packages] [--no-copr] [--no-fonts] [--no-greeter] [--gaming] [--dev] [--all] [-h]
 
 set -u
 
@@ -17,12 +17,14 @@ readonly TIMESTAMP
 LOG_FILE="/tmp/hyprland_setup_${TIMESTAMP}.log"
 readonly LOG_FILE
 # Third-party COPRs, tried in order (Fedora does not ship Hyprland itself)
-readonly COPRS=("ashbuk/Hyprland-Fedora" "lionheartp/Hyprland")
+readonly COPRS=("nett00n/hyprland" "acidburnmonkey/hyprland" "lionheartp/Hyprland" "ashbuk/Hyprland-Fedora")
+# Quickshell is in the Fedora repos on 44 and up, this is the fallback
+readonly QUICKSHELL_COPR="errornointernet/quickshell"
 
 OPT_PACKAGES=true
 OPT_COPR=true
 OPT_FONTS=true
-OPT_LY=true
+OPT_GREETER=true
 OPT_GAMING=false
 OPT_DEV=false
 SUDO_PID=""
@@ -103,7 +105,7 @@ Usage: ./install.sh [options]
   --no-packages   skip dnf (only copy the config files)
   --no-copr       never enable a COPR (Hyprland must already be installed)
   --no-fonts      do not download the Nerd Font symbols (the bar icons need them)
-  --no-ly         do not theme the ly login screen (needs sudo, ly must be installed)
+  --no-greeter    do not install or set up the greetd login screen
   --gaming        also install gamemode, mangohud and gamescope
   --dev           also install coding and reverse-engineering tools (gdb, radare2, nasm, ...)
   --all           --gaming and --dev together
@@ -117,7 +119,7 @@ parse_args() {
     --no-packages) OPT_PACKAGES=false ;;
     --no-copr) OPT_COPR=false ;;
     --no-fonts) OPT_FONTS=false ;;
-    --no-ly) OPT_LY=false ;;
+    --no-greeter) OPT_GREETER=false ;;
     --gaming) OPT_GAMING=true ;;
     --dev) OPT_DEV=true ;;
     --all)
@@ -248,6 +250,33 @@ install_packages() {
   fi
 }
 
+# greetd + cage + Quickshell from packages/greeter.txt. Quickshell falls back to a COPR.
+install_greeter_packages() {
+  install_packages "$REPO_DIR/packages/greeter.txt" "greeter"
+
+  if command -v quickshell &>/dev/null; then
+    return 0
+  fi
+  if [[ "$OPT_COPR" == false ]]; then
+    log WARN "quickshell is not in your repos and --no-copr was given, the login screen will be skipped."
+    return 0
+  fi
+
+  log WARN "quickshell is not in the Fedora repos. It is available from the $QUICKSHELL_COPR COPR."
+  log WARN "A COPR is built by a third party, you are trusting that maintainer."
+  if ! prompt "Enable COPR $QUICKSHELL_COPR?"; then
+    log NOTICE "Skipping quickshell, the login screen will be skipped."
+    return 0
+  fi
+  run_with_progress "Installing dnf COPR support." sudo dnf install -y dnf5-plugins
+  if run_with_progress "Enabling COPR $QUICKSHELL_COPR." sudo dnf copr enable -y "$QUICKSHELL_COPR" &&
+    run_with_progress "Installing quickshell." sudo dnf install -y quickshell; then
+    log SUCCESS "quickshell installed."
+  else
+    log WARN "quickshell install failed. Check the log file."
+  fi
+}
+
 # Copy one file, keeping a backup if yours differs
 deploy_file() {
   local src="$1" dst="$2" mode="$3"
@@ -277,44 +306,76 @@ deploy_file_root() {
   sudo install -Dm"$mode" "$src" "$dst"
 }
 
-# ly login screen: theme, console palette helper and a systemd drop-in that runs the helper.
-# ly is not restarted here (that would kill your session), the theme shows at the next boot.
-deploy_ly() {
-  if ! rpm -q ly &>/dev/null; then
-    log NOTICE "ly is not installed, skipping the login screen theme."
+# greetd + Quickshell greeter (neo-login): greeter files, greetd config, group access, SELinux
+# labels, graphical boot. greetd is not restarted here (that would kill your session), the
+# login screen shows at the next boot.
+deploy_greeter() {
+  local gdir="$REPO_DIR/greetd" dest="/usr/local/share/neo-login" gu="" u f tmp
+
+  if ! rpm -q greetd &>/dev/null || ! command -v cage &>/dev/null || ! command -v quickshell &>/dev/null; then
+    log NOTICE "greetd, cage or quickshell is missing, skipping the login screen (re-run without --no-packages)."
     return 0
   fi
-  if [[ ! -f "$REPO_DIR/ly/config.ini" || ! -f "$REPO_DIR/ly/ly-palette" ]]; then
-    log WARN "ly/ files not found in the repo, skipping the login screen theme."
+  if [[ ! -f "$gdir/shell.qml" || ! -f "$gdir/config.toml" ]]; then
+    log WARN "greetd/ files not found in the repo, skipping the login screen."
     return 0
   fi
   if ! sudo -v; then
-    log WARN "No sudo, skipping the login screen theme."
+    log WARN "No sudo, skipping the login screen."
     return 0
   fi
 
-  # Newer ly ships a template unit (ly@tty2), older ones a plain ly.service
-  local dropin tty_arg tmp
-  if systemctl cat ly@.service &>/dev/null; then
-    dropin="/etc/systemd/system/ly@.service.d/r3dstar.conf"
-    tty_arg='%I'
-  else
-    dropin="/etc/systemd/system/ly.service.d/r3dstar.conf"
-    tty_arg="tty2"
+  # Fedora's greetd package creates the user "greetd" (Arch: "greeter"). A wrong name here
+  # means greetd cannot start the greeter.
+  for u in greetd greeter; do
+    if getent passwd "$u" &>/dev/null; then
+      gu="$u"
+      break
+    fi
+  done
+  if [[ -z "$gu" ]]; then
+    log WARN "No greetd user found (is the greetd package complete?), skipping the login screen."
+    return 0
   fi
 
-  deploy_file_root "$REPO_DIR/ly/config.ini" /etc/ly/config.ini 644
-  deploy_file_root "$REPO_DIR/ly/ly-palette" /usr/local/bin/ly-palette 755
+  for f in shell.qml config.json; do
+    deploy_file_root "$gdir/$f" "$dest/$f" 644
+  done
+  for f in "$gdir"/fonts/*; do
+    deploy_file_root "$f" "$dest/fonts/$(basename "$f")" 644
+  done
 
   tmp=$(mktemp)
-  printf '[Service]\nExecStartPre=-/usr/local/bin/ly-palette %s\n' "$tty_arg" >"$tmp"
-  deploy_file_root "$tmp" "$dropin" 644
+  sed "s|@GREETD_USER@|$gu|g" "$gdir/config.toml" >"$tmp"
+  deploy_file_root "$tmp" /etc/greetd/config.toml 644
   rm -f "$tmp"
 
-  # fresh SELinux labels for the files we just put in system paths
-  sudo restorecon -R /etc/ly /usr/local/bin/ly-palette "$(dirname "$dropin")" 2>/dev/null || true
-  sudo systemctl daemon-reload
-  log SUCCESS "ly theme installed (shows at the next boot)."
+  # cage needs the graphics device, a missing group is a classic black screen
+  # shellcheck disable=SC2024
+  sudo usermod -aG video "$gu" >>"$LOG_FILE" 2>&1 || log WARN "Could not add $gu to the video group."
+
+  # SELinux labels for what we put in /usr/local and /etc
+  sudo restorecon -R "$dest" /etc/greetd /etc/neo-login 2>/dev/null || true
+
+  # Minimal installs boot to multi-user.target, where no display manager starts
+  # shellcheck disable=SC2024
+  sudo systemctl set-default graphical.target >>"$LOG_FILE" 2>&1
+  # Two display managers fight over the screen (and both claim display-manager.service)
+  local dm
+  for dm in gdm sddm lightdm ly@tty2 ly; do
+    if systemctl is-enabled --quiet "$dm.service" 2>/dev/null; then
+      log NOTICE "Disabling $dm, greetd replaces it."
+      # shellcheck disable=SC2024
+      sudo systemctl disable "$dm.service" >>"$LOG_FILE" 2>&1
+    fi
+  done
+
+  # shellcheck disable=SC2024
+  if ! sudo systemctl enable greetd.service >>"$LOG_FILE" 2>&1; then
+    log WARN "Could not enable greetd. Check the log file."
+    return 0
+  fi
+  log SUCCESS "Login screen installed (greetd as $gu, shows at the next boot)."
 }
 
 deploy_configs() {
@@ -332,8 +393,8 @@ deploy_configs() {
   deploy_file "$REPO_DIR/fastfetch/dedsec.txt" "$CONFIG_DIR/fastfetch/dedsec.txt" 644
   deploy_template "$REPO_DIR/fastfetch/config.jsonc" "$CONFIG_DIR/fastfetch/config.jsonc" 644
   log SUCCESS "Config files installed to $CONFIG_DIR"
-  if [[ "$OPT_LY" == true ]]; then
-    deploy_ly
+  if [[ "$OPT_GREETER" == true ]]; then
+    deploy_greeter
   fi
 }
 
@@ -381,7 +442,9 @@ show_summary() {
   echo " • Errors after login? run: hyprctl configerrors"
   echo " • Terminal is ghostty (not in the Fedora repos, install it separately)"
   echo " • New CTF box: ctf <name> <ip>"
-  echo " • ly theme (if ly is installed) shows at the next boot, tweak it in ly/config.ini"
+  echo " • Login screen (greetd + neo-login) shows at the next boot, edit it in greetd/shell.qml"
+  echo "   Try it in a window first: cage -s -- env QT_QPA_PLATFORM=wayland quickshell -p /usr/local/share/neo-login"
+  echo "   (demo password: open, Esc quits). Login problems: journalctl -u greetd -b, Ctrl+Alt+F3 for a TTY"
   echo " • Clipboard history stores text you copy. Wipe it with Super+Shift+v after copying secrets"
   echo
   log INFO "Log file saved: $LOG_FILE"
@@ -396,6 +459,9 @@ main() {
   if [[ "$OPT_PACKAGES" == true ]]; then
     install_hyprland || log WARN "Continuing without Hyprland, install it later and re-run."
     install_packages "$REPO_DIR/packages/fedora.txt" "desktop"
+    if [[ "$OPT_GREETER" == true ]]; then
+      install_greeter_packages
+    fi
     if [[ "$OPT_GAMING" == true ]]; then
       install_packages "$REPO_DIR/packages/gaming.txt" "gaming"
     fi

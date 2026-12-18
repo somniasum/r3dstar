@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 
 # author: somniasum
-# description: Fedora Minimal -> r3dstar. Base system, Hyprland, ly login screen, then the rice.
+# description: Fedora Minimal -> r3dstar. Base system, Hyprland, greetd login screen, then the rice.
 # version: 0.1
 #
-# usage: ./bootstrap.sh [--no-rpmfusion] [--no-brave] [--no-ghostty] [--no-kernel] [--no-gaming] [--no-dev] [--no-rice] [-h]
+# usage: ./bootstrap.sh [--no-rpmfusion] [--no-brave] [--no-ghostty] [--no-kernel] [--no-greeter] [--no-gaming] [--no-dev] [--no-rice] [-h]
 #
 # Run it as your normal user (the one you made in the installer, with "administrator" ticked).
 # Pin a Hyprland COPR with: HYPR_COPR=acidburnmonkey/hyprland ./bootstrap.sh
@@ -24,12 +24,14 @@ readonly LOG_FILE
 readonly HYPR_COPRS=("nett00n/hyprland" "acidburnmonkey/hyprland" "lionheartp/Hyprland" "ashbuk/Hyprland-Fedora")
 readonly GHOSTTY_COPR="scottames/ghostty"
 readonly KERNEL_COPR="bieszczaders/kernel-cachyos"
+readonly QUICKSHELL_COPR="errornointernet/quickshell"
 readonly BRAVE_REPO="https://brave-browser-rpm-release.s3.brave.com/brave-browser.repo"
 
 OPT_RPMFUSION=true
 OPT_BRAVE=true
 OPT_GHOSTTY=true
 OPT_KERNEL=true
+OPT_GREETER=true
 OPT_GAMING=true
 OPT_DEV=true
 OPT_RICE=true
@@ -112,9 +114,10 @@ Usage: ./bootstrap.sh [options]
   --no-brave      skip Brave Origin (hyprland.lua launches it with Super+w)
   --no-ghostty    skip Ghostty (hyprland.lua uses it as the terminal)
   --no-kernel     skip the CachyOS kernel (the Fedora kernel stays either way)
+  --no-greeter    skip greetd + the Quickshell login screen (you log in on a TTY)
   --no-gaming     do not pass --gaming to the r3dstar installer
   --no-dev        do not pass --dev to the r3dstar installer
-  --no-rice       stop after the base system, Hyprland and ly
+  --no-rice       stop after the base system, Hyprland and greetd
   -h, --help      show this help
 
 Env: HYPR_COPR=user/project   use this COPR for Hyprland instead of the built-in list
@@ -128,6 +131,7 @@ parse_args() {
     --no-brave) OPT_BRAVE=false ;;
     --no-ghostty) OPT_GHOSTTY=false ;;
     --no-kernel) OPT_KERNEL=false ;;
+    --no-greeter) OPT_GREETER=false ;;
     --no-gaming) OPT_GAMING=false ;;
     --no-dev) OPT_DEV=false ;;
     --no-rice) OPT_RICE=false ;;
@@ -213,8 +217,8 @@ install_base() {
   local -a pkgs=(
     # tools the installers and rice scripts use
     dnf5-plugins git curl wget unzip tar xz which rsync bash-completion
-    # boot tooling for the kernel step
-    grubby mokutil
+    # boot tooling for the kernel step, audit2why for SELinux debugging
+    grubby mokutil policycoreutils-python-utils
     # network (nmtui for wifi) and the VPN you need for CTF boxes
     NetworkManager NetworkManager-wifi NetworkManager-tui NetworkManager-openvpn openvpn
     # audio (wpctl in the keybinds comes from wireplumber)
@@ -292,10 +296,25 @@ install_hyprland() {
   fi
 }
 
-# ly: TUI display manager, lives in the Fedora repos. It runs on tty2.
-install_ly() {
-  if ! run_with_progress "Installing ly." sudo dnf install -y ly; then
-    log_error "ly install failed. Check the log file."
+# greetd + cage + Quickshell: the login screen. greetd runs the greeter on tty1.
+# The greeter theme and /etc/greetd/config.toml come from the repo, install.sh deploys them.
+# Until then greetd falls back to the package's plain text greeter, so you can always log in.
+install_greetd() {
+  run_with_progress "Installing greetd, cage and quickshell." \
+    sudo dnf install -y --skip-unavailable greetd greetd-selinux cage quickshell
+
+  # Quickshell is in the Fedora repos (44 and up), a COPR is the fallback
+  if ! command -v quickshell &>/dev/null; then
+    log WARN "quickshell is not in the Fedora $FEDORA_VER repos, trying the $QUICKSHELL_COPR COPR."
+    if ! run_with_progress "Enabling COPR $QUICKSHELL_COPR." sudo dnf copr enable -y "$QUICKSHELL_COPR" ||
+      ! run_with_progress "Installing quickshell." sudo dnf install -y quickshell; then
+      log_error "Could not install quickshell. Check the log file."
+      return 1
+    fi
+  fi
+
+  if ! rpm -q greetd &>/dev/null || ! command -v cage &>/dev/null; then
+    log_error "greetd or cage is missing. Check the log file."
     return 1
   fi
 
@@ -304,28 +323,18 @@ install_ly() {
 
   # Two display managers fight over the screen
   local dm
-  for dm in gdm sddm lightdm; do
+  for dm in gdm sddm lightdm ly@tty2 ly; do
     if systemctl is-enabled --quiet "$dm.service" 2>/dev/null; then
       run_with_progress "Disabling $dm." sudo systemctl disable "$dm.service"
     fi
   done
 
-  # ly takes tty2, so getty must not
-  run_with_progress "Freeing tty2 from getty." sudo systemctl disable getty@tty2.service
-
-  # Newer ly ships a template unit (ly@tty2), older ones a plain ly.service
-  local unit="ly.service"
-  systemctl cat ly@.service &>/dev/null && unit="ly@tty2.service"
-
-  if run_with_progress "Enabling $unit." sudo systemctl enable "$unit"; then
-    log SUCCESS "ly will start on the next boot ($unit)."
+  if run_with_progress "Enabling greetd." sudo systemctl enable greetd.service; then
+    log SUCCESS "greetd will start on the next boot."
   else
-    log_error "Could not enable $unit. Check the log file."
+    log_error "Could not enable greetd. Check the log file."
     return 1
   fi
-
-  # enable permissions
-  sudo chmod 755 /etc/ly/setup.sh /etc/ly/startup.sh 
 }
 
 install_brave() {
@@ -426,6 +435,7 @@ run_rice() {
   local -a flags=(--no-copr)
   [[ "$OPT_GAMING" == true ]] && flags+=(--gaming)
   [[ "$OPT_DEV" == true ]] && flags+=(--dev)
+  [[ "$OPT_GREETER" == false ]] && flags+=(--no-greeter)
 
   log NOTICE "Running r3dstar install.sh ${flags[*]}"
   (cd "$dir" && bash ./install.sh "${flags[@]}")
@@ -441,11 +451,12 @@ show_summary() {
   log SUCCESS "Bootstrap finished."
   echo
   log NOTICE "Next steps:"
-  echo " • Reboot. ly shows up on tty2 (press Ctrl+Alt+F2 if you land on a text login)"
-  echo " • Pick ${COLORS[BOLD]}Hyprland${COLORS[NC]} in ly with the arrow keys, then log in"
+  echo " • Reboot. The greetd login screen shows up, pick ${COLORS[BOLD]}Hyprland${COLORS[NC]} and log in"
+  echo " • No login screen? Ctrl+Alt+F3 for a TTY, then: journalctl -u greetd -b"
+  echo " • Login does nothing? SELinux: sudo ausearch -m AVC,USER_AVC -ts recent | audit2why"
+  echo " • Test the greeter in a window: cage -s -- env QT_QPA_PLATFORM=wayland quickshell -p /usr/local/share/neo-login"
+  echo "   (demo password: open, Esc quits)"
   echo " • Errors after login? run: hyprctl configerrors"
-  echo " • Login drops you back to ly? SELinux: sudo ausearch -m avc -ts recent"
-  echo " • ly config: /etc/ly/config.ini (themed from ly/config.ini in the repo)"
   echo " • After the reboot check the kernel with: uname -r (it should say cachyos)"
   echo " • A Fedora kernel update takes the default back, switch with: sudo grubby --set-default /boot/vmlinuz-<cachyos version>"
   echo
@@ -463,7 +474,9 @@ main() {
   install_base
   [[ "$OPT_RPMFUSION" == true ]] && install_media
   install_hyprland || log WARN "Continuing without Hyprland, install it later and re-run."
-  install_ly || log WARN "Continuing without ly, you can start Hyprland from a TTY with: start-hyprland"
+  if [[ "$OPT_GREETER" == true ]]; then
+    install_greetd || log WARN "Continuing without greetd, you can start Hyprland from a TTY with: start-hyprland"
+  fi
   [[ "$OPT_GHOSTTY" == true ]] && install_ghostty
   [[ "$OPT_BRAVE" == true ]] && install_brave
   if [[ "$OPT_KERNEL" == true ]]; then
