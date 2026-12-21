@@ -229,6 +229,8 @@ install_base() {
         mesa-dri-drivers mesa-vulkan-drivers vulkan-loader libva-utils linux-firmware
         # toolkits and fonts (Minimal ships almost no fonts)
         qt5-qtwayland qt6-qtwayland fontconfig google-noto-sans-fonts google-noto-color-emoji-fonts
+        # ssh stuff lol
+        openssh openssh-server openssh-clients
         # bar and game mode helpers
         power-profiles-daemon lm_sensors pciutils usbutils
     )
@@ -240,6 +242,7 @@ install_base() {
     xdg-user-dirs-update 2>/dev/null || true
     # shellcheck disable=SC2024
     sudo systemctl enable --now NetworkManager.service >>"$LOG_FILE" 2>&1 || true
+    systemctl --user enable --now ssh-agent.service >>"LOG_FILE" 2>&1 || true
 }
 
 install_media() {
