@@ -28,5 +28,6 @@ greetd
 greetd-selinux
 cage
 quickshell
- 
+lazygit
+
 
