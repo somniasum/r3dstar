@@ -6,11 +6,20 @@ For the greetd rice credit goes to[ Darsh-A ](https://github.com/Darsh-A). Did c
 
 ## Installation
 
-```
+#### Standard Installation
+```bash 
 git clone https://github.com/somniasum/r3dstar
 cd r3dstar
 chmod +x install.sh && ./install.sh --all
 ```
+
+#### Fedora Minimal Installation
+```bash
+git clone https://github.com/somniasum/r3dstar
+cd r3dstar
+chmod +x bootstrap.sh
+```
+
 
 ## Keybinds 
 
