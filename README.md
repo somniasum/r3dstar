@@ -2,7 +2,7 @@
 
 ## Honourable Mentions
 
-For the greetd rice credit goes to ![ Darsh-A ](https://github.com/Darsh-A). Did cool work on greetd. 
+For the greetd rice credit goes to[ Darsh-A ](https://github.com/Darsh-A). Did cool work on greetd. 
 
 ## Installation
 
@@ -26,11 +26,9 @@ Use `Super + /` to open up the keybind list.
 | Super+d                     | app launcher                                          |
 | Super+Shift+d               | run any command from `$PATH`                          |
 | Super+\`                    | scratchpad terminal (press again to hide)             |
-| Super+n                     | scratchpad notes (current CTF box, or `~/notes.md`)   |
 | Super+c                     | scratchpad hex/endian REPL                            |
 | Super+v                     | clipboard history                                     |
 | Super+Shift+v               | wipe clipboard history                                |
-| Super+Shift+i               | copy your VPN IP (LHOST)                              |
 | Super+Ctrl+l                | lock screen                                           |
 | Super+Escape                | power menu (lock, logout, suspend, reboot, shutdown)  |
 
