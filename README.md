@@ -1,6 +1,6 @@
 ![ Home ](screenshots/1.png)
 ![ Editing ](screenshots/2.png)
-
+![ File Manager ](screenshots/3.png)
 ## Honourable Mentions
 
 For the greetd rice credit goes to[ Darsh-A ](https://github.com/Darsh-A). Did cool work on greetd. 
