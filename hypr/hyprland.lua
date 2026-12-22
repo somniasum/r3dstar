@@ -42,6 +42,10 @@ hl.on("hyprland.start", function()
 	hl.exec_cmd(scripts .. "/idle") -- lock after 15 min idle (needs swayidle + swaylock)
 	-- clipboard history (text only), skipped if cliphist is not installed
 	hl.exec_cmd("command -v cliphist >/dev/null && wl-paste --type text --watch cliphist store")
+	-- ssh agent agent
+	hl.exec_cmd(
+		"systemctl --user import-environment SSH_AUTH_SOCK && dbus-update-activation-environment --systemd SSH_AUTH_SOCK"
+	)
 end)
 
 -----------
@@ -56,6 +60,7 @@ hl.env("MOZ_ENABLE_WAYLAND", "1")
 hl.env("ELECTRON_OZONE_PLATFORM_HINT", "auto")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("_JAVA_AWT_WM_NONREPARENTING", "1") -- fixes blank Java windows (Ghidra, Burp)
+hl.env("SSH_AUTH_SOCK", (os.getenv("XDG_RUNTIME_DIR") or "/run/user/1000") .. "/ssh-agent.socket") --ssh stuff
 
 -------------------------------
 ---- LOOK: DedSec, no blur ----
