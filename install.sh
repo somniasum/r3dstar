@@ -277,6 +277,40 @@ install_greeter_packages() {
     fi
 }
 
+deploy_yazi() {
+    local ydir="$REPO_DIR/yazi" f d
+    if [[ ! -d "$ydir" ]]; then
+        log WARN "yazi/ not found in the repo, skipping yazi."
+        return 0
+    fi
+
+    for f in yazi.toml keymap.toml theme.toml init.lua r3dstar.tmTheme; do
+        deploy_file "$ydir/$f" "$CONFIG_DIR/yazi/$f" 644
+    done
+    for d in "$ydir"/plugins/*; do
+        [[ -f "$d/main.lua" ]] && deploy_file "$d/main.lua" "$CONFIG_DIR/yazi/plugins/$(basename "$d")/main.lua" 644
+    done
+    # Fedora's default ~/.bashrc sources every file in ~/.bashrc.d/
+    deploy_file "$ydir/y.sh" "$HOME/.bashrc.d/r3dstar-yazi.sh" 644
+    log SUCCESS "yazi config installed to $CONFIG_DIR/yazi (open a new shell, then run: y)"
+
+    if ! command -v ya &>/dev/null; then
+        log NOTICE "ya (yazi's package manager) not found, skipping the plugins."
+        return 0
+    fi
+    local p
+    for p in "${YAZI_PLUGINS[@]}"; do
+        if [[ -d "$CONFIG_DIR/yazi/plugins/$p.yazi" ]]; then
+            continue
+        fi
+        if run_with_progress "Installing yazi plugin $p." ya pkg add "yazi-rs/plugins:$p"; then
+            log SUCCESS "yazi plugin $p installed."
+        else
+            log WARN "yazi plugin $p failed (needs git and internet). Run later: ya pkg add yazi-rs/plugins:$p"
+        fi
+    done
+}
+
 # Copy one file, keeping a backup if yours differs
 deploy_file() {
     local src="$1" dst="$2" mode="$3"
