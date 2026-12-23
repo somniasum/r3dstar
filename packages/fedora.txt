@@ -29,5 +29,6 @@ greetd-selinux
 cage
 quickshell
 lazygit
+wf-recorder
 
 
