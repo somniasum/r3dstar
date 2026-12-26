@@ -22,14 +22,21 @@ chmod +x bootstrap.sh
 ```
 
 ## Steam Optimization
+> [!NOTE]
+> You can change the resolution to your needs
+### Frame Limiter
+This configuration will set a cap on gaming framerates to improve performance, sometimes it could look a bit choppy.
+
 ```txt
-
-Frame Limiter
 PROTON_USE_NTSYNC=1 gamemoderun gamescope -f --force-grab-cursor -w 960 -h 540 -W 1366 -H 768 -r 30 -- %command%
+``` 
 
-No Frame Limiter
+### No Frame Limiter
+This one has no framerate cap. So gameplay could be smooth but still have some performance.
+
+```txt
 PROTON_USE_NTSYNC=1 gamemoderun gamescope -f --force-grab-cursor -w 960 -h 540 -W 1366 -H 768 -- %command%
-```
+``` 
 
 ## Keybinds 
 
