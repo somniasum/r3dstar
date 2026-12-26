@@ -33,65 +33,65 @@ PROTON_USE_NTSYNC=1 gamemoderun gamescope -f --force-grab-cursor -w 960 -h 540 -
 
 ## Keybinds 
 
-Use `Super + /` to open up the keybind list.
+Use `SUPER + /` to open up the keybind list.
 
 ### Apps and tools
 
 | Keys                        | Action                                                |
 |-----------------------------|-------------------------------------------------------|
-| Super+/                     | keybind cheat sheet                                   |
-| Super+Return                | terminal                                              |
-| Super+w                     | browser                                               |
-| Super+d                     | app launcher                                          |
-| Super+Shift+d               | run any command from `$PATH`                          |
-| Super+\`                    | scratchpad terminal (press again to hide)             |
-| Super+c                     | scratchpad hex/endian REPL                            |
-| Super+v                     | clipboard history                                     |
-| Super+Shift+v               | wipe clipboard history                                |
-| Super+Ctrl+l                | lock screen                                           |
-| Super+Escape                | power menu (lock, logout, suspend, reboot, shutdown)  |
+| SUPER+/                     | keybind cheat sheet                                   |
+| SUPER+Return                | terminal                                              |
+| SUPER+w                     | browser                                               |
+| SUPER+d                     | app launcher                                          |
+| SUPER+SHIFT+d               | run any command from `$PATH`                          |
+| SUPER+\`                    | scratchpad terminal (press again to hide)             |
+| SUPER+c                     | scratchpad hex/endian REPL                            |
+| SUPER+v                     | clipboard history                                     |
+| SUPER+SHIFT+v               | wipe clipboard history                                |
+| SUPER+CTRL+l                | lock screen                                           |
+| SUPER+ESC                | power menu (lock, logout, suspend, reboot, shutdown)  |
 
 ### Screenshots
 
 | Keys                        | Action                                                |
 |-----------------------------|-------------------------------------------------------|
-| Print / Super+s             | select an area (copied to clipboard and saved)        |
-| Shift+Print / Super+Shift+s | full screen                                           |
-| Super+Alt+Print             | screen record desktop                                 |
-| Super+Shift+Print           | select screen record desktop                          |
-| Super+Print                 | focused window                                        |
-| Super+Shift+o               | OCR: select text on screen, it lands in the clipboard |
+| PRINT / SUPER+s             | select an area (copied to clipboard and saved)        |
+| SHIFT+PRINT / SUPER+SHIFT+s | full screen                                           |
+| SUPER+Alt+PRINT             | screen record desktop                                 |
+| SUPER+SHIFT+PRINT           | select screen record desktop                          |
+| SUPER+PRINT                 | focused window                                        |
+| SUPER+SHIFT+o               | OCR: select text on screen, it lands in the clipboard |
 
 
 ### Windows
 
 | Keys                        | Action                                                |
 |-----------------------------|-------------------------------------------------------|
-| Super+q                     | close window                                          |
-| Super+Shift+q               | quit Hyprland                                         |
-| Super+j / k                 | focus next / previous                                 |
-| Super+Shift+j / k           | move the window down / up the stack                   |
-| Super+h / l                 | shrink / grow master area                             |
-| Super+i / o                 | more / fewer windows in master                        |
-| Super+Space                 | promote window to master                              |
-| Super+Shift+Space           | toggle floating                                       |
-| Super+p                     | pin a floating window to every workspace              |
-| Super+m                     | monocle (maximize, keeps the bar)                     |
-| Super+f                     | real fullscreen                                       |
-| Super+1-9, Super+Shift+1-9  | go to / move window to workspace                      |
-| Super+Tab                   | previous workspace                                    |
-| Super+drag                  | left = move, right = resize                           |
+| SUPER+q                     | close window                                          |
+| SUPER+SHIFT+q               | quit Hyprland                                         |
+| SUPER+J / K                 | focus next / previous                                 |
+| SUPER+SHIFT+J / K           | move the window down / up the stack                   |
+| SUPER+H / L                 | shrink / grow master area                             |
+| SUPER+I / O                 | more / fewer windows in master                        |
+| SUPER+SPACE                 | promote window to master                              |
+| SUPER+SHIFT+SPACE           | toggle floating                                       |
+| SUPER+p                     | pin a floating window to every workspace              |
+| SUPER+m                     | monocle (maximize, keeps the bar)                     |
+| SUPER+f                     | real fullscreen                                       |
+| SUPER+1-9, SUPER+SHIFT+1-9  | go to / move window to workspace                      |
+| SUPER+Tab                   | previous workspace                                    |
+| SUPER+drag                  | left = move, right = resize                           |
 
 ### System
 
 | Keys                        | Action                                                |
 |-----------------------------|-------------------------------------------------------|
-| Super+F10                   | game mode on / off                                    |
-| Super+b                     | hide / show the bar                                   |
-| Super+Shift+r               | reload the config                                     |
-| Super+F1 / F2 / F3          | mute / volume down / volume up                        |
-| Super+F4                    | mute microphone                                       |
-| Super+F5 / F6 / F7          | previous / play-pause / next track                    |
+| SUPER+F10                   | game mode on / off                                    |
+| SUPER+b                     | hide / show the bar                                   |
+| SUPER+SHIFT+r               | reload the config                                     |
+| SUPER+F1 / F2 / F3          | mute / volume down / volume up                        |
+| SUPER+F4                    | mute microphone                                       |
+| SUPER+F5 / F6 / F7          | previous / play-pause / next track                    |
 
 
 
