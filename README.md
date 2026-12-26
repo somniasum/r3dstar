@@ -21,7 +21,6 @@ cd r3dstar
 chmod +x bootstrap.sh
 ```
 
-
 ## Steam Optimization
 ```txt
 
@@ -58,8 +57,11 @@ Use `Super + /` to open up the keybind list.
 |-----------------------------|-------------------------------------------------------|
 | Print / Super+s             | select an area (copied to clipboard and saved)        |
 | Shift+Print / Super+Shift+s | full screen                                           |
+| Super+Alt+Print             | screen record desktop                                 |
+| Super+Shift+Print           | select screen record desktop                          |
 | Super+Print                 | focused window                                        |
 | Super+Shift+o               | OCR: select text on screen, it lands in the clipboard |
+
 
 ### Windows
 
