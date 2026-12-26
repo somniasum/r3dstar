@@ -22,6 +22,16 @@ chmod +x bootstrap.sh
 ```
 
 
+## Steam Optimization
+```txt
+
+Frame Limiter
+PROTON_USE_NTSYNC=1 gamemoderun gamescope -f --force-grab-cursor -w 960 -h 540 -W 1366 -H 768 -r 30 -- %command%
+
+No Frame Limiter
+PROTON_USE_NTSYNC=1 gamemoderun gamescope -f --force-grab-cursor -w 960 -h 540 -W 1366 -H 768 -- %command%
+```
+
 ## Keybinds 
 
 Use `Super + /` to open up the keybind list.
