@@ -30,5 +30,6 @@ cage
 quickshell
 lazygit
 wf-recorder
+hyprlock
 
 
