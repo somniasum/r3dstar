@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# record: screen recording with wf-recorder, used like the shot script.
+# Press the key again to stop. Files go to ~/Videos.
+#
+# usage: record full [audio|mic]    focused monitor
+#        record area [audio|mic]    select a region with slurp
+#        record stop                stop a running recording
+#        record status              JSON for a waybar custom module
+#
+#   audio = what the speakers play (the default sink's monitor)
+#   mic   = the default microphone
+#
+# env (set with hl.env in hyprland.lua):
+#   RECORD_DIR     where files go             (default: ~/Videos)
+#   RECORD_EXT     container                  (default: mp4, mkv survives a crash or power loss)
+#   RECORD_FPS     frames per second          (default: 30)
+#   RECORD_CODEC   libx264 or h264_vaapi      (default: libx264; h264_vaapi uses the Intel iGPU
+#                                              and barely touches the CPU)
+#   RECORD_DEVICE  VA-API render device       (default: /dev/dri/renderD128)
+
+set -u
+
+DIR="${RECORD_DIR:-$(xdg-user-dir VIDEOS 2>/dev/null)}"
+# xdg-user-dir answers $HOME when the folder is not set up
+if [[ -z "$DIR" || "$DIR" == "$HOME" ]]; then
+  DIR="$HOME/Videos"
+fi
+STATE="${XDG_RUNTIME_DIR:-/tmp}/record.state" # line 1: file, line 2: start time
+LOG="${XDG_RUNTIME_DIR:-/tmp}/record.log"
+
+notify() {
+  notify-send -a record -t 2500 "$1" "${2:-}" 2>/dev/null || true
+}
+
+running() {
+  pgrep -x wf-recorder >/dev/null
+}
+
+# the waybar custom/rec module listens for signal 8
+refresh_bar() {
+  pkill -RTMIN+8 waybar 2>/dev/null || true
+}
+
+usage() {
+  sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
+}
+
+stop_recording() {
+  local file=""
+  [[ -f "$STATE" ]] && file="$(sed -n 1p "$STATE")"
+
+  # SIGINT lets wf-recorder finish the file properly
+  pkill -INT -x wf-recorder
+  # wait up to 10 s for the file to be finished
+  for _ in $(seq 1 50); do
+    running || break
+    sleep 0.2
+  done
+
+  rm -f "$STATE"
+  refresh_bar
+  if [[ -n "$file" && -s "$file" ]]; then
+    notify "Recording saved" "$(basename "$file") ($(du -h "$file" | cut -f1))"
+  else
+    notify "Recording stopped" "No file was written"
+  fi
+}
+
+start_recording() {
+  local mode="$1" sound="${2:-}"
+  local -a args=()
+  local geometry out sink file codec
+
+  mkdir -p "$DIR"
+  file="$DIR/rec_$(date +%Y%m%d_%H%M%S).${RECORD_EXT:-mp4}"
+
+  case "$mode" in
+  area)
+    command -v slurp >/dev/null || {
+      notify "Cannot record" "slurp is not installed"
+      exit 1
+    }
+    # same red as the rest of the rice, Esc cancels
+    geometry="$(slurp -b '#00000099' -c '#ff2a2aff' -w 2)" || exit 0
+    args+=(-g "$geometry")
+    ;;
+  full)
+    # with several monitors wf-recorder needs to be told which one
+    out="$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused) | .name' 2>/dev/null | head -n1)"
+    [[ -n "$out" ]] && args+=(-o "$out")
+    ;;
+  esac
+
+  codec="${RECORD_CODEC:-libx264}"
+  args+=(-c "$codec" -r "${RECORD_FPS:-30}")
+  case "$codec" in
+  libx264) args+=(-p preset=ultrafast -p crf=23) ;; # light on an old CPU
+  *vaapi) args+=(-d "${RECORD_DEVICE:-/dev/dri/renderD128}") ;;
+  esac
+
+  case "$sound" in
+  audio)
+    sink="$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | sed -n 's/.*node\.name = "\(.*\)".*/\1/p' | head -n1)"
+    if [[ -n "$sink" ]]; then
+      args+=(--audio="${sink}.monitor")
+    else
+      notify "No audio device found" "Recording without sound"
+    fi
+    ;;
+  mic) args+=(--audio) ;;
+  esac
+
+  printf '%s\n%s\n' "$file" "$(date +%s)" >"$STATE"
+  setsid -f wf-recorder "${args[@]}" -f "$file" >"$LOG" 2>&1
+
+  # a bad codec or a missing device makes wf-recorder quit right away
+  sleep 0.6
+  if ! running; then
+    notify "Recording failed" "$(tail -n1 "$LOG")"
+    rm -f "$STATE"
+    refresh_bar
+    exit 1
+  fi
+  notify "Recording started" "${mode}${sound:+ + $sound}. Press the key again to stop."
+  refresh_bar
+}
+
+status() {
+  local start elapsed
+  if running; then
+    start="$(sed -n 2p "$STATE" 2>/dev/null)"
+    if [[ "$start" =~ ^[0-9]+$ ]]; then
+      elapsed=$(($(date +%s) - start))
+      printf '{"text":"REC %02d:%02d","class":"recording"}\n' $((elapsed / 60)) $((elapsed % 60))
+    else
+      printf '{"text":"REC","class":"recording"}\n'
+    fi
+  fi
+  # nothing is printed while idle: waybar hides a module whose script prints nothing
+}
+
+main() {
+  case "${1:-}" in
+  full | area)
+    if running; then
+      stop_recording
+    else
+      command -v wf-recorder >/dev/null || {
+        notify "Cannot record" "wf-recorder is not installed"
+        exit 1
+      }
+      start_recording "$1" "${2:-}"
+    fi
+    ;;
+  stop)
+    if running; then
+      stop_recording
+    fi
+    ;;
+  status)
+    status
+    ;;
+  *)
+    usage
+    exit 2
+    ;;
+  esac
+}
+
+main "$@"

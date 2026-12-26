@@ -224,19 +224,9 @@ run("SHIFT + s", scripts .. "/shot full", "Screenshot: full screen")
 run("SHIFT + o", scripts .. "/shot ocr", "OCR: copy text from the screen")
 
 --Screen Recording
--- Toggle full-screen recording (saves to ~/Videos)
-bind(
-	"SUPER + Alt + Print",
-	hl.dsp.exec_cmd('pkill -INT wf-recorder || wf-recorder -f "$HOME/Videos/$(date +%Y-%m-%d_%H-%M-%S).mp4"')
-)
-
--- Toggle region recording with slurp
-bind(
-	"SUPER + Shift + Print",
-	hl.dsp.exec_cmd(
-		'pkill -INT wf-recorder || wf-recorder -g "$(slurp)" -f "$HOME/Videos/$(date +%Y-%m-%d_%H-%M-%S).mp4"'
-	)
-)
+run("ALT + Print", scripts .. "/record full", "Record: full screen (press again to stop)")
+run("SHIFT + Print", scripts .. "/record area", "Record: region (press again to stop)")
+run("CTRL + Print", scripts .. "/record full audio", "Record: full screen with desktop audio")
 
 -- Volume and media (Super+F1..F7, plus the dedicated keys)
 local vol_up = "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"
