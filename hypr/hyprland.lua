@@ -225,7 +225,7 @@ run("SHIFT + o", scripts .. "/shot ocr", "OCR: copy text from the screen")
 
 --Screen Recording
 run("ALT + Print", scripts .. "/record full", "Record: full screen (press again to stop)")
-run("SHIFT + Print", scripts .. "/record area", "Record: region (press again to stop)")
+run("SHIFT + Print", scripts .. "/record area", "Record: select region (press again to stop)")
 run("CTRL + Print", scripts .. "/record full audio", "Record: full screen with desktop audio")
 
 -- Volume and media (Super+F1..F7, plus the dedicated keys)
